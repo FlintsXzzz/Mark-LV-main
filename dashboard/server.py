@@ -11,6 +11,7 @@ Install deps:  pip install fastapi "uvicorn[standard]" cryptography
 import asyncio
 import base64
 import hashlib
+import html
 import json
 import re
 import secrets
@@ -624,10 +625,10 @@ class DashboardServer:
                 {"type": "sys", "text": "Remote connection established via QR code."}
             ))
 
-            def _js(value: str) -> str:
-                # JSON string literal with "<" escaped, so a value can never
-                # close the surrounding <script> element.
-                return json.dumps(value).replace("<", "\\u003c")
+            def _attr(value: str) -> str:
+                # HTML-attribute context: quotes and "<" are escaped, and the
+                # browser decodes them back before dataset exposes the value.
+                return html.escape(value, quote=True)
 
             return HTMLResponse(f"""<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
@@ -636,11 +637,11 @@ class DashboardServer:
        display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center}}
   p{{color:#5e6a7e;font-size:14px}}
 </style></head>
-<body>
+<body data-token="{_attr(tok)}" data-key="{_attr(key)}" data-device="{_attr(dev_tok)}">
 <script>
-  sessionStorage.setItem('jarvis_token',{_js(tok)});
-  sessionStorage.setItem('jarvis_key',{_js(key)});
-  localStorage.setItem('jarvis_device_token',{_js(dev_tok)});
+  sessionStorage.setItem('jarvis_token', document.body.dataset.token);
+  sessionStorage.setItem('jarvis_key', document.body.dataset.key);
+  localStorage.setItem('jarvis_device_token', document.body.dataset.device);
   setTimeout(function(){{location.replace('/')}},400);
 </script>
 <p>Connecting to JARVIS…</p>
@@ -817,11 +818,14 @@ class DashboardServer:
             tok = token.strip()
             if not tok or tok not in self._tokens:
                 return JSONResponse({"error": "Unauthorized"}, status_code=401)
-            safe = re.sub(r'[/\\]', '', filename)
             base = self._uploads_dir.resolve()
-            path = (base / safe).resolve()
-            # "..", absolute names and symlinks must all stay inside uploads/.
-            if path.parent != base or not path.is_file():
+            # Match an existing entry instead of opening a path built from the
+            # request: nothing the caller sends ever reaches the filesystem.
+            path = next(
+                (p for p in base.iterdir() if p.is_file() and p.name == filename),
+                None,
+            )
+            if path is None or path.resolve().parent != base:
                 return JSONResponse({"error": "Not found"}, status_code=404)
             return FileResponse(str(path), filename=path.name)
 
