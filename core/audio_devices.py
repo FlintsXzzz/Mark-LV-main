@@ -415,8 +415,10 @@ def resolve(name: str, kind: str):
             if partial is not None:
                 return partial
 
-        print(f"[Audio] Saved {kind} device '{wanted}' cannot be opened at "
-              f"{_RATES.get(kind)} Hz on any host API — using system default")
+        # The saved name comes from config, which also holds secrets, so it is
+        # not echoed verbatim; its length is enough to match it in the picker.
+        print(f"[Audio] Saved {kind} device <redacted:{len(wanted)} chars> cannot be "
+              f"opened at {_RATES.get(kind)} Hz on any host API — using system default")
         return None
     except Exception as e:
         print(f"[Audio] resolve({kind}) failed: {e} — using system default")

@@ -11,6 +11,7 @@ Install deps:  pip install fastapi "uvicorn[standard]" cryptography
 import asyncio
 import base64
 import hashlib
+import json
 import re
 import secrets
 import socket
@@ -623,6 +624,11 @@ class DashboardServer:
                 {"type": "sys", "text": "Remote connection established via QR code."}
             ))
 
+            def _js(value: str) -> str:
+                # JSON string literal with "<" escaped, so a value can never
+                # close the surrounding <script> element.
+                return json.dumps(value).replace("<", "\\u003c")
+
             return HTMLResponse(f"""<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
 <style>
@@ -632,9 +638,9 @@ class DashboardServer:
 </style></head>
 <body>
 <script>
-  sessionStorage.setItem('jarvis_token','{tok}');
-  sessionStorage.setItem('jarvis_key','{key}');
-  localStorage.setItem('jarvis_device_token','{dev_tok}');
+  sessionStorage.setItem('jarvis_token',{_js(tok)});
+  sessionStorage.setItem('jarvis_key',{_js(key)});
+  localStorage.setItem('jarvis_device_token',{_js(dev_tok)});
   setTimeout(function(){{location.replace('/')}},400);
 </script>
 <p>Connecting to JARVIS…</p>
@@ -765,11 +771,14 @@ class DashboardServer:
                                 )
                             fout.write(chunk)
                 except Exception as exc:
+                    # Full detail stays in the server console; the client only
+                    # learns that the upload failed.
+                    print(f"[Dashboard] Upload failed: {exc!r}")
                     try:
                         dest.unlink(missing_ok=True)
                     except Exception:
                         pass
-                    return JSONResponse({"error": str(exc)}, status_code=500)
+                    return JSONResponse({"error": "Upload failed"}, status_code=500)
 
                 asyncio.create_task(self.broadcast({
                     "type": "file_received",
@@ -809,10 +818,12 @@ class DashboardServer:
             if not tok or tok not in self._tokens:
                 return JSONResponse({"error": "Unauthorized"}, status_code=401)
             safe = re.sub(r'[/\\]', '', filename)
-            path = self._uploads_dir / safe
-            if not path.exists() or not path.is_file():
+            base = self._uploads_dir.resolve()
+            path = (base / safe).resolve()
+            # "..", absolute names and symlinks must all stay inside uploads/.
+            if path.parent != base or not path.is_file():
                 return JSONResponse({"error": "Not found"}, status_code=404)
-            return FileResponse(str(path), filename=safe)
+            return FileResponse(str(path), filename=path.name)
 
         @app.websocket("/ws")
         async def ws_ep(websocket: WebSocket, token: str = ""):

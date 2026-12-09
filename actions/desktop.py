@@ -165,11 +165,22 @@ def set_wallpaper(image_path: str) -> str:
             if path.suffix.lower() in {".webp", ".png"}:
                 try:
                     from PIL import Image
-                    bmp_path = Path(tempfile.mktemp(suffix=".bmp"))
+                    # Windows keeps the file referenced after the call returns,
+                    # so it cannot be unlinked here. Drop the previous
+                    # conversion instead of leaking one file per change.
+                    for old in Path(tempfile.gettempdir()).glob("marklv-wallpaper-*.bmp"):
+                        try:
+                            old.unlink()
+                        except OSError:
+                            pass
+                    with tempfile.NamedTemporaryFile(
+                        prefix="marklv-wallpaper-", suffix=".bmp", delete=False
+                    ) as tf:
+                        bmp_path = Path(tf.name)
                     Image.open(path).convert("RGB").save(bmp_path, "BMP")
                     path = bmp_path
                 except ImportError:
-                    pass 
+                    pass
             ctypes.windll.user32.SystemParametersInfoW(20, 0, str(path), 3)
             return f"Wallpaper set: {path.name}"
 
@@ -237,19 +248,22 @@ for (var i = 0; i < allDesktops.length; i++) {{
 
 
 def set_wallpaper_from_url(url: str) -> str:
+    tmp = None
     try:
         import urllib.request
         suffix = Path(url.split("?")[0]).suffix or ".jpg"
-        tmp    = Path(tempfile.mktemp(suffix=suffix))
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
+            tmp = Path(tf.name)
         urllib.request.urlretrieve(url, str(tmp))
-        result = set_wallpaper(str(tmp))
-        try:
-            tmp.unlink()
-        except Exception:
-            pass
-        return result
+        return set_wallpaper(str(tmp))
     except Exception as e:
         return f"Could not download wallpaper: {e}"
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def get_current_wallpaper() -> str:

@@ -12,6 +12,12 @@ BASE_DIR    = get_base_dir()
 CONFIG_DIR  = BASE_DIR / "config"
 CONFIG_FILE = CONFIG_DIR / "api_keys.json"
 
+def _write_config(data: dict, indent: int = 4) -> None:
+    """Write api_keys.json owner-only — it holds the Gemini API key."""
+    CONFIG_FILE.write_text(json.dumps(data, indent=indent), encoding="utf-8")
+    CONFIG_FILE.chmod(0o600)
+
+
 def ensure_config_dir() -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -30,10 +36,7 @@ def save_api_keys(gemini_api_key: str) -> None:
 
     data["gemini_api_key"] = gemini_api_key.strip()
 
-    CONFIG_FILE.write_text(
-        json.dumps(data, indent=2),
-        encoding="utf-8"
-    )
+    _write_config(data, 2)
 
 def load_api_keys() -> dict:
     if not CONFIG_FILE.exists():
@@ -73,7 +76,7 @@ def save_assistant_config(assistant_name: str, user_name: str) -> None:
             data = {}
     data["assistant_name"] = assistant_name.strip() or "JARVIS"
     data["user_name"] = user_name.strip()
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 # ── Assistant voice ──────────────────────────────────────────────────────────
@@ -102,7 +105,7 @@ def save_voice(voice_name: str) -> None:
             data = {}
     v = (voice_name or "").strip()
     data["voice_name"] = v if v in AVAILABLE_VOICES else DEFAULT_VOICE
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 def get_wake_word_enabled() -> bool:
@@ -119,7 +122,7 @@ def save_wake_word_enabled(enabled: bool) -> None:
         except Exception:
             data = {}
     data["wake_word_enabled"] = bool(enabled)
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 def get_push_to_talk_enabled() -> bool:
@@ -216,7 +219,7 @@ def save_turn_tuning(values: dict) -> None:
     cur = dict(cur) if isinstance(cur, dict) else {}
     cur.update(values or {})
     data["turn_tuning"] = cur
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 def get_proactive_audio_enabled() -> bool:
@@ -263,7 +266,7 @@ def _save_flag(key: str, value) -> None:
         except Exception:
             data = {}
     data[key] = bool(value) if isinstance(value, bool) else value
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 def get_brief_enabled() -> bool:
@@ -279,7 +282,7 @@ def save_brief_enabled(enabled: bool) -> None:
         except Exception:
             data = {}
     data["morning_brief_enabled"] = enabled
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 # ── Audio devices ────────────────────────────────────────────────────────────
@@ -303,7 +306,7 @@ def _patch_config(**fields) -> None:
         except Exception:
             data = {}
     data.update(fields)
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 def get_input_device() -> str:
@@ -366,7 +369,7 @@ def save_plugin_config(namespace: str, values: dict) -> None:
     cur.update(values)
     pc[namespace] = cur
     data["plugin_config"] = pc
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
 
 
 def save_plugin_enabled(plugin_name: str, enabled: bool) -> None:
@@ -382,4 +385,4 @@ def save_plugin_enabled(plugin_name: str, enabled: bool) -> None:
         plugins_cfg = {}
     plugins_cfg[plugin_name] = enabled
     data["plugins_enabled"] = plugins_cfg
-    CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _write_config(data, 4)
