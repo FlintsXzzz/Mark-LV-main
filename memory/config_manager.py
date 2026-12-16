@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -13,9 +14,18 @@ CONFIG_DIR  = BASE_DIR / "config"
 CONFIG_FILE = CONFIG_DIR / "api_keys.json"
 
 def _write_config(data: dict, indent: int = 4) -> None:
-    """Write api_keys.json owner-only — it holds the Gemini API key."""
-    CONFIG_FILE.write_text(json.dumps(data, indent=indent), encoding="utf-8")
-    CONFIG_FILE.chmod(0o600)
+    """Write api_keys.json owner-only — it holds the Gemini API key.
+
+    The file is created with mode 0600 from the first byte (os.open) and
+    chmod-ed afterwards as well, so an older copy that already exists with
+    wider permissions is tightened too. The key is stored in cleartext by
+    design: the app must read it back at startup, so hashing or encrypting
+    it is not an option.
+    """
+    fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, indent=indent))
+    os.chmod(CONFIG_FILE, 0o600)
 
 
 def ensure_config_dir() -> None:
