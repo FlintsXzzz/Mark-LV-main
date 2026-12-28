@@ -43,7 +43,7 @@ opencv-python>=4.8,<5
 mss>=9,<11
 
 # ── System, files & documents ─────────────────────────────────────────────────
-psutil>=5.9,<8
+psutil>=7.2.2,<8
 send2trash                   # file_controller — recoverable deletes
 python-pptx                  # file_processor — presentation reading
 
