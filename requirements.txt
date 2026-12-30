@@ -17,7 +17,7 @@ google-genai>=3.12,<4
 
 # ── Web search & browser control ──────────────────────────────────────────────
 requests>=2.31,<3
-beautifulsoup4>=4.12,<5
+beautifulsoup4>=4.15.0,<5
 playwright>=1.65.3,<2
 
 # ── Video on the HUD ──────────────────────────────────────────────────────────
